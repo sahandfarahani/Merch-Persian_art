@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f6f5f0" />
+    <meta name="description" content="Keeping Our Culture Close, Wherever We Call Home. Wear Your Roots. Carry Your Culture." />
+    <title>Welcome to Persian Fine Arts Store</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="styles.css" />
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone@7.24.7/babel.min.js"></script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="text/babel" data-presets="react">
+      const { useMemo, useState } = React;
+
+      const products = [
+        { id: 1, name: "Good Things Tee", category: "Tees", price: 32, color: "Bone / ink", image: "photo-1521572163474-6864f9cf17ab", label: "Bestseller", imageClass: "tee-image" },
+        { id: 2, name: "Off Duty Crewneck", category: "Sweatshirts", price: 58, color: "Moss / cream", image: "photo-1556821840-3a63f95609a7", label: "New", imageClass: "crew-image" },
+        { id: 3, name: "Make It Yours Tall Mug", category: "Mugs", price: 24, color: "Cobalt / white", image: "photo-1516390118834-21602d501886", label: "", imageClass: "mug-image" },
+        { id: 4, name: "Sunday Zip Jacket", category: "Jackets", price: 84, color: "Tomato / cream", image: "photo-1544923246-77307dd654cb", label: "Limited", imageClass: "jacket-image" },
+        { id: 5, name: "Soft Landing Cushion", category: "Home", price: 38, color: "Lilac / cherry", image: "photo-1584100936595-c0654b55a2e2", label: "", imageClass: "pillow-image" },
+        { id: 6, name: "No Small Plans Tee", category: "Tees", price: 34, color: "Sky / navy", image: "photo-1503342217505-b0a15ec3261c", label: "", imageClass: "tee-image" },
+        { id: 7, name: "Daydream Sweatshirt", category: "Sweatshirts", price: 62, color: "Oat / forest", image: "photo-1578681994506-b8f463449011", label: "", imageClass: "crew-image" },
+        { id: 8, name: "Little Ritual Tall Mug", category: "Mugs", price: 22, color: "Yellow / cobalt", image: "photo-1516390118834-21602d501886", label: "", imageClass: "mug-image" },
+        { id: 9, name: "Motion Active Top", category: "Activewear", price: 42, color: "Sage / cream", image: "photo-1517836357463-d25dfeac3438", label: "New", imageClass: "activewear-image" },
+        { id: 10, name: "Day Off Cap", category: "Caps", price: 28, color: "Cobalt / cream", image: "photo-1521369909029-2afed882baee", label: "", imageClass: "cap-image" }
+      ];
+
+      const categories = ["Everything", "Tees", "Sweatshirts", "Activewear", "Jackets", "Caps", "Mugs", "Home"];
+      const countries = ["US", "UK", "Spain", "Italy", "Japan", "France", "Germany"];
+      const imageUrl = (id, width = 720) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${width}&q=85`;
+
+      function App() {
+        const [activeCategory, setActiveCategory] = useState("Everything");
+        const [shippingCountry, setShippingCountry] = useState("US");
+        const [search, setSearch] = useState("");
+        const [bag, setBag] = useState({});
+        const [bagOpen, setBagOpen] = useState(false);
+        const [toast, setToast] = useState("");
+
+        const visibleProducts = useMemo(() => products.filter((product) => {
+          const matchesCategory = activeCategory === "Everything" || product.category === activeCategory;
+          const matchesSearch = `${product.name} ${product.category} ${product.color}`.toLowerCase().includes(search.toLowerCase());
+          return matchesCategory && matchesSearch;
+        }), [activeCategory, search]);
+
+        const bagCount = Object.values(bag).reduce((total, count) => total + count, 0);
+        const bagItems = Object.entries(bag).map(([id, quantity]) => ({ product: products.find((item) => item.id === Number(id)), quantity }));
+        const subtotal = bagItems.reduce((total, item) => total + item.product.price * item.quantity, 0);
+
+        function addToBag(product) {
+          setBag((current) => ({ ...current, [product.id]: (current[product.id] || 0) + 1 }));
+          setToast(`${product.name} added to your bag`);
+          window.setTimeout(() => setToast(""), 2200);
+        }
+
+        function updateQuantity(productId, delta) {
+          setBag((current) => {
+            const next = { ...current };
+            const quantity = (next[productId] || 0) + delta;
+            if (quantity <= 0) delete next[productId];
+            else next[productId] = quantity;
+            return next;
+          });
+        }
+
+        return (
+          <>
+            <div className="announcement">A little treat: free shipping on orders over $75 <span aria-hidden="true">✳</span></div>
+            <header className="site-header">
+              <a className="wordmark" href="#top" aria-label="Good Form Studio home">good form<span>®</span></a>
+              <nav className="main-nav" aria-label="Main navigation">
+                <a href="#shop">Shop all</a>
+                <a href="#story">Our thing</a>
+              </nav>
+              <div className="header-actions">
+                <label className="country-picker"><span>Ship to</span><select aria-label="Shipping country" value={shippingCountry} onChange={(event) => setShippingCountry(event.target.value)}>{countries.map((countryName) => <option key={countryName} value={countryName}>{countryName}</option>)}</select></label>
+                <button className="bag-trigger" onClick={() => setBagOpen(true)} aria-label={`Open shopping bag, ${bagCount} items`}>
+                  Bag <span className="bag-count">{bagCount}</span>
+                </button>
+              </div>
+            </header>
+
+            <main id="top">
+              <section className="hero" aria-labelledby="hero-title">
+                <img className="hero-image" src="./persian.png" alt="Persian portrait" />
+                <div className="hero-scrim"></div>
+                <div className="hero-copy">
+                  <p className="eyebrow"><span></span> ELEGANT STYLE, GOOD FEELING</p>
+                  <h1 id="hero-title"><span className="hero-title-desktop">Welcome to<br />Persian Fine<br />Arts Store</span><span className="hero-title-mobile">Welcome to<br />Persian<br />Fine Arts<br />Store</span></h1>
+                  <p className="hero-subtitle">A Little Piece of Iran, Wherever You Are.</p>
+                  <a className="hero-cta" href="#shop"> Wear Your Roots. Carry Your Culture. <span aria-hidden="true">↘</span></a>
+                </div>
+                <div className="hero-note"><span>01 / 04</span><span>Made for your kind of day</span></div>
+                <div className="hero-sticker" aria-hidden="true">PERSIAN<br />FINE<br />ARTS<br /></div>
+              </section>
+
+              <section className="shop-section" id="shop">
+                <div className="section-heading">
+                  <div>
+                    <p className="eyebrow ink-eyebrow"><span></span> THE GOOD STUFF</p>
+                    <h2>Small things.<br className="mobile-break" /> Big mood.</h2>
+                  </div>
+                  <label className="search-box">
+                    <span className="sr-only">Search products</span>
+                    <span className="search-mark" aria-hidden="true">⌕</span>
+                    <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Find your thing" />
+                    {search && <button className="clear-search" onClick={() => setSearch("")} aria-label="Clear search">×</button>}
+                  </label>
+                </div>
+
+                <div className="shop-controls">
+                  <div className="category-list" role="group" aria-label="Filter by category">
+                    {categories.map((category) => (
+                      <button key={category} className={`category-button ${activeCategory === category ? "is-active" : ""}`} onClick={() => setActiveCategory(category)} aria-pressed={activeCategory === category}>{category}</button>
+                    ))}
+                  </div>
+                  <span className="product-count">{visibleProducts.length} good things</span>
+                </div>
+
+                {visibleProducts.length > 0 ? (
+                  <div className="product-grid">
+                    {visibleProducts.map((product, index) => (
+                      <article className="product" key={product.id} style={{ "--stagger": `${index * 55}ms` }}>
+                        <div className={`product-image-wrap ${product.imageClass}`}>
+                          <img src={imageUrl(product.image)} alt={`${product.name} in ${product.color}`} loading="lazy" />
+                          {product.label && <span className={`product-label ${product.label === "Limited" ? "label-limited" : ""}`}>{product.label}</span>}
+                          <button className="quick-add" onClick={() => addToBag(product)} aria-label={`Add ${product.name} to bag`}><span aria-hidden="true">+</span> Add to bag</button>
+                        </div>
+                        <div className="product-info">
+                          <div><h3>{product.name}</h3><p>{product.color}</p></div>
+                          <span className="product-price">${product.price}</span>
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="empty-results"><span aria-hidden="true">✳</span><p>No good things found. Try another search.</p><button onClick={() => { setSearch(""); setActiveCategory("Everything"); }}>Show everything</button></div>
+                )}
+              </section>
+
+              <section className="story-section" id="story">
+                <div className="story-photo"><img src={imageUrl("photo-1523381210434-271e8be1f52b", 1100)} alt="Thoughtfully made everyday clothing" loading="lazy" /></div>
+                <div className="story-copy">
+                  <p className="eyebrow"><span></span> A NOTE FROM US</p>
+                  <h2>Good stuff<br />for real life.</h2>
+                  <p>We make the things you reach for on repeat. Easy to wear, a joy to give, and always a little bit yours.</p>
+                  <a href="#shop">Get to know the collection <span aria-hidden="true">↗</span></a>
+                  <span className="story-doodle" aria-hidden="true">GF<br />✳</span>
+                </div>
+              </section>
+
+              <section className="promise-strip" aria-label="Store promises">
+                <p>Made for <b>your kind</b> of day.</p><span>Original designs</span><span>Printed just for you</span><span>A little joy in every order</span>
+              </section>
+            </main>
+
+            <footer className="site-footer">
+              <a className="wordmark footer-mark" href="#top">good form<span>®</span></a>
+              <p>Feel good. Wear often.</p>
+              <span>© 2025 Good Form Studio</span>
+            </footer>
+
+            {bagOpen && <div className="drawer-backdrop" onClick={() => setBagOpen(false)}>
+              <aside className="bag-drawer" role="dialog" aria-modal="true" aria-labelledby="bag-title" onClick={(event) => event.stopPropagation()}>
+                <div className="drawer-heading"><div><p className="eyebrow ink-eyebrow"><span></span> YOUR PICKS</p><h2 id="bag-title">Your bag <span>({bagCount})</span></h2></div><button className="drawer-close" onClick={() => setBagOpen(false)} aria-label="Close bag">×</button></div>
+                {bagItems.length ? <>
+                  <div className="bag-items">{bagItems.map(({ product, quantity }) => <div className="bag-item" key={product.id}>
+                    <img src={imageUrl(product.image, 240)} alt="" />
+                    <div className="bag-item-info"><h3>{product.name}</h3><p>{product.color}</p><div className="quantity-control"><button onClick={() => updateQuantity(product.id, -1)} aria-label={`Remove one ${product.name}`}>−</button><span>{quantity}</span><button onClick={() => updateQuantity(product.id, 1)} aria-label={`Add one ${product.name}`}>+</button></div></div>
+                    <strong>${product.price * quantity}</strong>
+                  </div>)}</div>
+                  <div className="drawer-bottom"><p className="shipping-note">{subtotal >= 75 ? "You've got free shipping. Nice." : `You're $${75 - subtotal} away from free shipping.`}</p><div className="subtotal"><span>Subtotal</span><strong>${subtotal}</strong></div><button className="checkout-button" onClick={() => setToast("Checkout is ready to connect to your store platform.")}>Continue to checkout <span aria-hidden="true">↗</span></button><button className="keep-shopping" onClick={() => setBagOpen(false)}>Keep looking</button></div>
+                </> : <div className="empty-bag"><span aria-hidden="true">✳</span><h3>Room for a good thing.</h3><p>Your bag is taking a little breather.</p><button className="checkout-button" onClick={() => { setBagOpen(false); document.getElementById("shop").scrollIntoView({ behavior: "smooth" }); }}>Find your good thing <span aria-hidden="true">↘</span></button></div>}
+              </aside>
+            </div>}
+            {toast && <div className="toast" role="status">{toast}</div>}
+          </>
+        );
+      }
+
+      ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+    </script>
+  </body>
+</html>
