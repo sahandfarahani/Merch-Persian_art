@@ -399,14 +399,9 @@ async function runMigration() {
 }
 
 if (require.main === module) {
-  runMigration()
-    .then(() => app.listen(port, () => {
-      console.log(`Server listening on port ${port}`);
-    }))
-    .catch((error) => {
-      console.error("Startup migration failed:", error.message);
-      process.exit(1);
-    });
+  app.listen(port, () => {
+    console.log(`Server listening on port ${port}`);
+  });
 }
 
 app.get("*", (req, res, next) => {
