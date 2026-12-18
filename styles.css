@@ -32,15 +32,14 @@ button { color: inherit; }
 .main-nav a, .story-copy a { transition: color .18s ease; }
 .main-nav a:hover, .story-copy a:hover { color: var(--orange); }
 .header-actions { justify-self: end; display: flex; align-items: center; gap: 13px; }
-.country-picker { display: flex; align-items: center; gap: 6px; color: #68736a; font-size: 9px; font-weight: 600; }
+.country-picker { display: flex; align-items: center; gap: 6px; color: #68736a; font-size: 11.7px; font-weight: 700; }
 .country-picker select { max-width: 100px; height: 30px; border: 0; border-bottom: 1px solid #c5c8be; border-radius: 0; background: transparent; color: var(--ink); font-size: 10px; cursor: pointer; }
 .country-picker select:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
 .bag-trigger { border: 0; background: transparent; display: flex; align-items: center; gap: 8px; padding: 9px 0 9px 10px; font-size: 12px; font-weight: 700; cursor: pointer; }
 .bag-count { min-width: 23px; height: 23px; display: grid; place-items: center; border: 1px solid var(--ink); border-radius: 50%; font-size: 10px; }
 
-.hero { height: min(660px, 67vw); min-height: 460px; position: relative; overflow: hidden; background: #d6aa8d; color: #fff; }
-.hero-image { position: absolute; inset: 0 0 0 auto; width: 75%; height: 100%; object-fit: cover; object-position: 50% 42%; }
-.hero-scrim { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(28,48,34,.97) 0%, rgba(35,61,44,.94) 27%, rgba(35,61,44,.78) 44%, rgba(35,61,44,.12) 76%, transparent 100%); }
+.hero { height: min(660px, 67vw); min-height: 460px; position: relative; overflow: hidden; background: #4169e1; color: #fff; }
+.hero-scrim { position: absolute; inset: 0; background: #4169e1; }
 .hero-copy { position: absolute; top: 50%; left: 10.2%; transform: translateY(-53%); z-index: 1; }
 .eyebrow { display: flex; align-items: center; gap: 8px; margin: 0 0 18px; font-size: 9px; line-height: 1.2; font-weight: 700; letter-spacing: .12em; }
 .eyebrow > span { width: 7px; height: 7px; display: inline-block; border-radius: 50%; background: #edbd47; }
@@ -67,6 +66,8 @@ button { color: inherit; }
 .search-box input::placeholder { color: #788078; }
 .search-box:focus-within { border-color: var(--orange); }
 .clear-search { border: 0; background: none; cursor: pointer; font-size: 18px; }
+.marketplace-filter select { height: 34px; border: 1px solid #c9cdc2; background: var(--paper); color: var(--ink); font-size: 10px; }
+.product-image-wrap > a { width: 100%; height: 100%; display: block; }
 .shop-controls { min-height: 48px; display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 16px; border-bottom: 1px solid #deded5; }
 .category-list { display: flex; align-items: center; gap: 7px; overflow-x: auto; scrollbar-width: none; }
 .category-list::-webkit-scrollbar { display: none; }
@@ -109,7 +110,7 @@ button { color: inherit; }
 .story-copy > p:not(.eyebrow) { max-width: 320px; margin: 19px 0 24px; color: #29433f; font-size: 12px; line-height: 1.8; }
 .story-copy a { padding-bottom: 5px; border-bottom: 1px solid var(--ink); font-size: 10px; font-weight: 700; }
 .story-copy a span { margin-left: 12px; font-size: 14px; }
-.story-doodle { position: absolute; right: 11%; bottom: 11%; color: #e85c38; font-family: var(--serif); font-size: 31px; font-weight: 700; line-height: .85; text-align: center; transform: rotate(12deg); }
+.story-doodle { position: absolute; right: 7%; bottom: 11%; max-width: 46%; color: #4169e1; font-family: 'Noto Nastaliq Urdu', Tahoma, sans-serif; font-size: 20px; font-weight: 400; line-height: 2; text-align: center; }
 .promise-strip { min-height: 97px; display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 20px 7.4%; border-bottom: 1px solid #deded5; }
 .promise-strip p { margin: 0; font-family: var(--serif); font-size: 18px; }
 .promise-strip p b { color: var(--orange); }
@@ -151,7 +152,6 @@ button { color: inherit; }
 
 @media (max-width: 900px) {
   .hero { height: 580px; }
-  .hero-image { width: 83%; }
   .hero-copy { left: 7.5%; }
   .hero h1 { font-size: clamp(58px, 9.5vw, 84px); }
   .shop-section { padding: 72px 5.2% 78px; }
@@ -174,8 +174,7 @@ button { color: inherit; }
   .bag-trigger { gap: 5px; padding-left: 3px; font-size: 10px; }
   .bag-count { min-width: 21px; height: 21px; }
   .hero { height: 590px; min-height: 0; }
-  .hero-image { width: 100%; object-position: 54% center; }
-  .hero-scrim { background: linear-gradient(90deg, rgba(28,48,34,.83), rgba(28,48,34,.42) 75%, rgba(28,48,34,.2)), linear-gradient(0deg, rgba(20,37,27,.4), transparent 60%); }
+  .hero-scrim { background: #4169e1; }
   .hero-copy { top: 45%; left: 7%; right: 5%; }
   .hero .eyebrow { font-size: 8px; }
   .hero h1 { font-size: clamp(55px, 15vw, 76px); }
