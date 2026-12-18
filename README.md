@@ -1,6 +1,6 @@
 # Persian Fine Arts Store
 
-This is a static React storefront served by an Express/PostgreSQL API. It is compatible with the
+This is a React storefront built with Vite and served by an Express/PostgreSQL API. It is compatible with the
 selected-merch-v1 Merch Catalog Manager contract and uses the existing `designs` and `products`
 tables in Neon.
 
@@ -9,13 +9,24 @@ tables in Neon.
 1. Install dependencies:
    `npm install`
 2. Copy `.env.example` to `.env` and configure `DATABASE_URL` and `IMPORT_API_KEY`.
-3. Start the server:
-   `npm start`
-4. Open `http://localhost:3000`.
+3. Start the API with `npm run dev:api`.
+4. In a second terminal, run `npm run dev`.
+5. Open the Vite URL printed by `npm run dev` (normally `http://localhost:5173`).
 
-`VITE_API_URL` is documented for compatibility with frontend deployment conventions. The deployed
-browser uses `window.MERCH_API_URL`, defaulting to `/api`. Set it in the hosting page or replace
-the default in `index.html` when the API is hosted on another origin.
+For production, run `npm run build` followed by `npm start`. The Express server serves the React
+build and API from the same origin. `VITE_API_URL` can override `/api` at build time if the
+frontend and API are deployed separately.
+
+## Render and Neon deployment
+
+1. Create a Neon project and set its connection string as `DATABASE_URL` in Render. Keep it server-side.
+2. Deploy this repository to Render as a Web Service. The included `render.yaml` configures the
+   build/start commands and prompts for `DATABASE_URL` and `IMPORT_API_KEY`.
+3. Configure `IMPORT_API_KEY` in Render to match the Merch Catalog Manager.
+4. The server applies the idempotent table/index migration at startup. Check `/api/health` after
+   Neon is configured.
+5. If the frontend is deployed on a separate domain, set `VITE_API_URL` at build time and set the
+   API service's `ALLOWED_ORIGINS` to that exact origin.
 
 ## Environment variables
 

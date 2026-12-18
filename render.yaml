@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: persian-fine-arts-store
+    runtime: node
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: IMPORT_API_KEY
+        sync: false

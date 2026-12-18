@@ -26,7 +26,8 @@ app.use(cors({
   methods: ["GET", "POST", "OPTIONS"]
 }));
 app.use(express.json({ limit: "10mb" }));
-app.use(express.static(__dirname));
+const clientBuildPath = path.join(__dirname, "dist");
+app.use(express.static(clientBuildPath));
 
 const pool = process.env.DATABASE_URL
   ? new Pool({
@@ -407,5 +408,12 @@ if (require.main === module) {
       process.exit(1);
     });
 }
+
+app.get("*", (req, res, next) => {
+  if (req.path.startsWith(apiPrefix)) return next();
+  res.sendFile(path.join(clientBuildPath, "index.html"), (error) => {
+    if (error) next();
+  });
+});
 
 module.exports = { app, pool, runMigration };
