@@ -1,0 +1,5 @@
+# Merch Catalog Manager: keep the userscript update source fresh
+/userscripts/*
+  Cache-Control: no-store, no-cache, must-revalidate
+  Pragma: no-cache
+  Expires: 0

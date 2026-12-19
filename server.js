@@ -58,12 +58,32 @@ function normalizeTitle(value) {
   return String(value || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 }
 
+const supportedMarketplaces = new Set(["com", "co.uk", "de", "fr", "it", "es", "co.jp"]);
+
+function isRecord(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function logImportError(operation, error) {
+  console.error(`[import:${operation}] Request failed`, error?.code || "UNKNOWN");
+}
+
 function positiveInteger(value) {
   return Number.isInteger(Number(value)) && Number(value) > 0 ? Number(value) : null;
 }
 
 function hasValue(value) {
   return value !== null && value !== undefined && !(typeof value === "string" && value.trim() === "");
+}
+
+function validOptionalCount(value) {
+  return value === undefined || value === null ||
+    (Number.isInteger(Number(value)) && Number(value) >= 0);
+}
+
+function validOptionalPrice(value) {
+  return value === undefined || value === null || value === "" ||
+    (Number.isFinite(Number(value)) && Number(value) >= 0);
 }
 
 app.get(`${apiPrefix}/health`, requireDatabase, async (req, res) => {
@@ -170,37 +190,52 @@ app.get(`${apiPrefix}/products`, requireDatabase, async (req, res) => {
 });
 
 app.post(`${apiPrefix}/import/lookup`, secureImportKey, requireDatabase, async (req, res) => {
-  const inputs = Array.isArray(req.body?.products) ? req.body.products : [];
+  const inputs = req.body?.products === undefined ? [] : req.body.products;
+  if (!Array.isArray(inputs)) {
+    return res.status(400).json({ error: "products must be an array" });
+  }
   const matched = [];
 
   try {
     for (const item of inputs) {
+      if (!isRecord(item)) {
+        return res.status(400).json({ error: "Each product must be an object" });
+      }
       const marketplace = String(item.marketplace || "");
       const asin = String(item.asin || "").trim();
-      let result;
+      const title = String(item.title || "").trim();
+      if (!supportedMarketplaces.has(marketplace) || (!asin && !title)) {
+        return res.status(400).json({ error: "Each product requires a supported marketplace and an ASIN or title" });
+      }
+
+      let result = { rows: [] };
       if (asin) {
         result = await pool.query(`
           SELECT id, design_id, asin, marketplace, title, status
           FROM products
-          WHERE marketplace = $1 AND asin = $2
-          LIMIT 1
+          WHERE marketplace = $1 AND UPPER(asin) = UPPER($2)
+          ORDER BY id
+          LIMIT 2
         `, [marketplace, asin]);
       }
-      if (!result?.rows.length && hasValue(item.title)) {
-        result = await pool.query(`
-          SELECT id, design_id, asin, marketplace, title, status
-          FROM products
-          WHERE marketplace = $1
-          LIMIT 500
-        `, [marketplace]);
-        const normalized = normalizeTitle(item.title);
-        const fallback = result.rows.find((row) => normalizeTitle(row.title) === normalized);
-        result = fallback ? { rows: [fallback] } : { rows: [] };
+      if (result.rows.length !== 1 && title) {
+        const normalizedTitle = normalizeTitle(title);
+        if (normalizedTitle) {
+          result = await pool.query(`
+            SELECT id, design_id, asin, marketplace, title, status
+            FROM products
+            WHERE marketplace = $1
+              AND btrim(regexp_replace(lower(title), '[^a-z0-9]+', ' ', 'g')) = $2
+            ORDER BY id
+            LIMIT 2
+          `, [marketplace, normalizedTitle]);
+        }
       }
-      if (result?.rows.length) matched.push(result.rows[0]);
+      if (result.rows.length === 1) matched.push(result.rows[0]);
     }
-    res.json({ matched });
+    res.json({ products: matched, returned: matched.length });
   } catch (error) {
+    logImportError("lookup", error);
     res.status(500).json({ error: "Lookup failed" });
   }
 });
@@ -221,7 +256,10 @@ function classifyExisting(existing, incoming, fields) {
 }
 
 app.post(`${apiPrefix}/import/preview`, secureImportKey, requireDatabase, async (req, res) => {
-  const submittedDesigns = Array.isArray(req.body?.designs) ? req.body.designs : [];
+  const submittedDesigns = req.body?.designs === undefined ? [] : req.body.designs;
+  if (!Array.isArray(submittedDesigns)) {
+    return res.status(400).json({ error: "designs must be an array" });
+  }
   const designPreviews = [];
   const productPreviews = [];
   const summary = {
@@ -231,8 +269,15 @@ app.post(`${apiPrefix}/import/preview`, secureImportKey, requireDatabase, async 
 
   try {
     for (const submitted of submittedDesigns) {
+      if (!isRecord(submitted)) return res.status(400).json({ error: "Each design must be an object" });
       const id = positiveInteger(submitted.id);
-      if (!id) continue;
+      if (!id) return res.status(400).json({ error: "Each design requires a positive integer ID" });
+      if (submitted.products !== undefined && !Array.isArray(submitted.products)) {
+        return res.status(400).json({ error: "design products must be an array" });
+      }
+      if (!validOptionalCount(submitted.product_count) || !validOptionalCount(submitted.live_product_count)) {
+        return res.status(400).json({ error: "Design product counts must be non-negative integers" });
+      }
       const existing = await pool.query(
         "SELECT id, title, brand, design_image_url, product_count, live_product_count FROM designs WHERE id = $1",
         [id]
@@ -247,16 +292,34 @@ app.post(`${apiPrefix}/import/preview`, secureImportKey, requireDatabase, async 
       };
       const classification = classifyExisting(existing.rows[0], incoming,
         ["title", "brand", "design_image_url", "product_count", "live_product_count"]);
+      const selectedProducts = (submitted.products || []).filter((product) => product?.selected === true);
+      if (!existing.rows[0] && (submitted.selected === true || selectedProducts.length > 0) &&
+          (!hasValue(submitted.title) || !hasValue(submitted.brand))) {
+        return res.status(400).json({ error: "New designs require a title and brand" });
+      }
       summary.designs[classification]++;
       designPreviews.push({ id, classification, record: incoming });
 
-      if (submitted.selected !== true) continue;
       for (const submittedProduct of Array.isArray(submitted.products) ? submitted.products : []) {
+        if (!isRecord(submittedProduct)) return res.status(400).json({ error: "Each product must be an object" });
         if (submittedProduct.selected !== true) continue;
-        if (!hasValue(submittedProduct.id) || !submittedProduct.marketplace || !submittedProduct.title) continue;
+        if (!hasValue(submittedProduct.id) ||
+            !supportedMarketplaces.has(String(submittedProduct.marketplace || "")) ||
+            !hasValue(submittedProduct.title)) {
+          return res.status(400).json({ error: "Selected products require an ID, supported marketplace, and title" });
+        }
         const productId = String(submittedProduct.id);
         const existingProduct = await pool.query("SELECT * FROM products WHERE id = $1", [productId]);
-        const incomingProduct = { ...submittedProduct, id: productId, design_id: positiveInteger(submittedProduct.design_id) || id };
+        const productDesignId = positiveInteger(submittedProduct.design_id) || id;
+        if (productDesignId !== id) {
+          return res.status(400).json({ error: "A product design_id must match its parent design" });
+        }
+        const incomingProduct = { ...submittedProduct, id: productId, design_id: productDesignId };
+        if (!validOptionalPrice(submittedProduct.price) ||
+            (hasValue(submittedProduct.eligible_for_public_display) &&
+             typeof submittedProduct.eligible_for_public_display !== "boolean")) {
+          return res.status(400).json({ error: "Selected product price or public-display flag is invalid" });
+        }
         const fields = ["design_id", "marketplace", "title", "brand", "product_type", "price", "currency",
           "status", "asin", "amazon_url", "product_image_url", "eligible_for_public_display"];
         const productClassification = classifyExisting(existingProduct.rows[0], incomingProduct, fields);
@@ -266,6 +329,7 @@ app.post(`${apiPrefix}/import/preview`, secureImportKey, requireDatabase, async 
     }
     res.json({ summary, designs: designPreviews, products: productPreviews, note: "Preview only. No database records have been changed." });
   } catch (error) {
+    logImportError("preview", error);
     res.status(500).json({ error: "Preview failed" });
   }
 });
@@ -275,12 +339,45 @@ app.post(`${apiPrefix}/import/commit`, secureImportKey, requireDatabase, async (
     return res.status(400).json({ error: "confirm must be true" });
   }
 
-  const submittedDesigns = Array.isArray(req.body?.designs) ? req.body.designs : [];
-  const client = await pool.connect();
+  const submittedDesigns = req.body?.designs === undefined ? [] : req.body.designs;
+  if (!Array.isArray(submittedDesigns)) {
+    return res.status(400).json({ error: "designs must be an array" });
+  }
+  for (const submitted of submittedDesigns) {
+    if (!isRecord(submitted) || !positiveInteger(submitted.id)) {
+      return res.status(400).json({ error: "Each design requires a positive integer ID" });
+    }
+    if (submitted.products !== undefined && !Array.isArray(submitted.products)) {
+      return res.status(400).json({ error: "design products must be an array" });
+    }
+    for (const product of submitted.products || []) {
+      if (!isRecord(product)) return res.status(400).json({ error: "Each product must be an object" });
+      if (product.selected !== true) continue;
+      if (!hasValue(product.id) ||
+          !supportedMarketplaces.has(String(product.marketplace || "")) ||
+          !hasValue(product.title)) {
+        return res.status(400).json({ error: "Selected products require an ID, supported marketplace, and title" });
+      }
+      const productDesignId = positiveInteger(product.design_id);
+      if (productDesignId && productDesignId !== Number(submitted.id)) {
+        return res.status(400).json({ error: "A product design_id must match its parent design" });
+      }
+      if (!validOptionalPrice(product.price) ||
+          (hasValue(product.eligible_for_public_display) &&
+           typeof product.eligible_for_public_display !== "boolean")) {
+        return res.status(400).json({ error: "Selected product price or public-display flag is invalid" });
+      }
+    }
+    if (!validOptionalCount(submitted.product_count) || !validOptionalCount(submitted.live_product_count)) {
+      return res.status(400).json({ error: "Design product counts must be non-negative integers" });
+    }
+  }
+  let client;
   let importedDesigns = 0;
   let importedProducts = 0;
 
   try {
+    client = await pool.connect();
     await client.query("BEGIN");
     for (const submitted of submittedDesigns) {
       const id = positiveInteger(submitted.id);
@@ -339,7 +436,9 @@ app.post(`${apiPrefix}/import/commit`, secureImportKey, requireDatabase, async (
           design_id: incomingDesignId,
           marketplace: submittedProduct.marketplace,
           title: submittedProduct.title,
-          brand: hasValue(submittedProduct.brand) ? submittedProduct.brand : existingProduct.rows[0]?.brand,
+          brand: hasValue(submittedProduct.brand)
+            ? submittedProduct.brand
+            : existingProduct.rows[0]?.brand || designValues.brand || "Unknown",
           product_type: hasValue(submittedProduct.product_type) ? submittedProduct.product_type : existingProduct.rows[0]?.product_type ?? null,
           price: hasValue(submittedProduct.price) ? submittedProduct.price : existingProduct.rows[0]?.price ?? null,
           currency: hasValue(submittedProduct.currency) ? submittedProduct.currency : existingProduct.rows[0]?.currency ?? null,
@@ -384,10 +483,17 @@ app.post(`${apiPrefix}/import/commit`, secureImportKey, requireDatabase, async (
     await client.query("COMMIT");
     res.json({ imported: { designs: importedDesigns, products: importedProducts } });
   } catch (error) {
-    await client.query("ROLLBACK");
-    res.status(400).json({ error: "Import failed" });
+    logImportError("commit", error);
+    if (client) {
+      try {
+        await client.query("ROLLBACK");
+      } catch (rollbackError) {
+        logImportError("commit-rollback", rollbackError);
+      }
+    }
+    res.status(500).json({ error: "Import failed" });
   } finally {
-    client.release();
+    if (client) client.release();
   }
 });
 
