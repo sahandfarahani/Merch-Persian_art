@@ -195,6 +195,9 @@ test("confirmed commit imports selected products only and never deletes unrelate
   };
   mockDatabase(t, async () => ({ rows: [] }), async () => client);
   const baseUrl = await startServer(t);
+  const originalConsoleInfo = console.info;
+  console.info = () => {};
+  t.after(() => { console.info = originalConsoleInfo; });
   const response = await post(baseUrl, "commit", {
     confirm: true,
     designs: [{
@@ -224,12 +227,65 @@ test("confirmed commit imports selected products only and never deletes unrelate
     }]
   });
   assert.equal(response.status, 200);
-  assert.deepEqual(await response.json(), { imported: { designs: 1, products: 1 } });
+  const result = await response.json();
+  assert.equal(result.imported_designs, 1);
+  assert.equal(result.imported_products, 1);
+  assert.deepEqual(result.imported, { designs: 1, products: 1 });
   assert.ok(statements.includes("BEGIN"));
   assert.ok(statements.includes("COMMIT"));
   assert.equal(statements.filter((sql) => /INSERT INTO products/i.test(sql)).length, 1);
   assert.ok(productParameters[0].includes("https://assets.example/product.png"));
   assert.ok(statements.every((sql) => !/^\s*DELETE/i.test(sql)));
+});
+
+test("commit response exposes v26 top-level counts for one design and fifty products", async (t) => {
+  const statements = [];
+  const client = {
+    async query(sql) {
+      statements.push(sql);
+      if (/^\s*SELECT/i.test(sql)) return { rows: [] };
+      return { rows: [] };
+    },
+    release() {}
+  };
+  mockDatabase(t, async () => ({ rows: [] }), async () => client);
+  const baseUrl = await startServer(t);
+  const commitLogs = [];
+  const originalConsoleInfo = console.info;
+  console.info = (...args) => commitLogs.push(args);
+  t.after(() => { console.info = originalConsoleInfo; });
+
+  const response = await post(baseUrl, "commit", {
+    confirm: true,
+    designs: [{
+      id: 24,
+      title: "Fifty product design",
+      brand: "Brand",
+      selected: true,
+      products: Array.from({ length: 50 }, (_, index) => ({
+        id: `manager-product-${index + 1}`,
+        design_id: 24,
+        marketplace: "com",
+        title: `Manager product ${index + 1}`,
+        brand: "Brand",
+        status: "Live",
+        selected: true
+      }))
+    }]
+  });
+
+  assert.equal(response.status, 200);
+  const result = await response.json();
+  assert.equal(result.imported_designs, 1);
+  assert.equal(result.imported_products, 50);
+  assert.deepEqual(result.imported, { designs: 1, products: 50 });
+  assert.match(result.message, /committed successfully/i);
+  assert.equal(statements.filter((sql) => /INSERT INTO designs/i.test(sql)).length, 1);
+  assert.equal(statements.filter((sql) => /INSERT INTO products/i.test(sql)).length, 50);
+  assert.deepEqual(commitLogs[0], [
+    "[import:commit] Transaction committed",
+    { imported_designs: 1, imported_products: 50 }
+  ]);
 });
 
 test("commit rolls back when a selected record cannot be saved", async (t) => {

@@ -481,7 +481,16 @@ app.post(`${apiPrefix}/import/commit`, secureImportKey, requireDatabase, async (
       }
     }
     await client.query("COMMIT");
-    res.json({ imported: { designs: importedDesigns, products: importedProducts } });
+    console.info("[import:commit] Transaction committed", {
+      imported_designs: importedDesigns,
+      imported_products: importedProducts
+    });
+    res.json({
+      imported_designs: importedDesigns,
+      imported_products: importedProducts,
+      imported: { designs: importedDesigns, products: importedProducts },
+      message: "Selected import committed successfully."
+    });
   } catch (error) {
     logImportError("commit", error);
     if (client) {
